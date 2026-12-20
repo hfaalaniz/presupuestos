@@ -2,3 +2,5 @@ node_modules/
 .wrangler/
 .dev.vars
 *.log
+diagnostico/copias/
+diagnostico/mutar_testigo_*.txt

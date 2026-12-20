@@ -1,4 +1,6 @@
 // Autenticación: contraseñas con PBKDF2-SHA256 y sesiones en cookie HttpOnly.
+import { MIN_PASSWORD } from '../public/js/password.js';
+
 export const ITERATIONS = 100000; // Máximo que admite WebCrypto en Workers.
 const SESSION_MS = 30 * 864e5;
 const WINDOW_MS = 15 * 60e3;
@@ -92,6 +94,42 @@ export async function login(req, env, email, password) {
     user: { id: user.id, email: user.email, name: user.name },
     cookie: sessionCookie(url, token, SESSION_MS / 1000),
   };
+}
+
+/**
+ * Cambia la contraseña del usuario de la sesión y cierra sus otras sesiones (la actual sigue).
+ * Los fallos de la contraseña actual cuentan para el mismo bloqueo que el inicio de sesión.
+ * Devuelve {ok: true} o {status, error}.
+ */
+export async function changePassword(req, env, user, current, next) {
+  const now = Date.now();
+  const url = new URL(req.url);
+  const mail = String(user.email).trim().toLowerCase();
+  const ip = req.headers.get('cf-connecting-ip') || 'local';
+  const keys = [['ue', `ue:${mail}|${ip}`], ['e', `e:${mail}`]];
+  if (await isLocked(env, keys, now)) {
+    return { status: 429, error: 'Demasiados intentos fallidos. Esperá 15 minutos y volvé a probar.' };
+  }
+  if (typeof next !== 'string' || next.length < MIN_PASSWORD) {
+    return { status: 400, error: `La contraseña nueva debe tener al menos ${MIN_PASSWORD} caracteres.` };
+  }
+  const row = await env.DB.prepare('SELECT pass_hash, pass_salt, iterations FROM users WHERE id = ?').bind(user.id).first();
+  if (!row) return { status: 401, error: 'Tu sesión terminó. Volvé a iniciar sesión.' };
+  const derived = new Uint8Array(await pbkdf2(String(current || ''), unb64(row.pass_salt), row.iterations));
+  if (!sameBytes(derived, unb64(row.pass_hash))) {
+    await recordFailure(env, keys, now);
+    return { status: 400, error: 'La contraseña actual no es correcta.' };
+  }
+  if (next === current) return { status: 400, error: 'La contraseña nueva tiene que ser distinta de la actual.' };
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const hash = await pbkdf2(next, salt, ITERATIONS);
+  const token = readCookie(req, cookieName(url)) || '';
+  await env.DB.batch([
+    env.DB.prepare('UPDATE users SET pass_hash = ?, pass_salt = ?, iterations = ? WHERE id = ?')
+      .bind(b64(hash), b64(salt), ITERATIONS, user.id),
+    env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?').bind(user.id, await sha256(token)),
+  ]);
+  return { ok: true };
 }
 
 export async function logout(req, env) {

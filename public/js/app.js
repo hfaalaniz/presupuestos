@@ -2,7 +2,8 @@ import { api, setExpiredHandler } from './api.js';
 import { blankBudget, money, nextNumero } from './calc.js';
 import { Editor } from './editor.js';
 import { trapezoide } from './trapezoide.js';
-import { $, ask, dateTime, esc } from './ui.js';
+import { MIN_PASSWORD, generatePassword } from './password.js';
+import { $, ask, dateTime, esc, openDialog, passField, setShown, wireEyes } from './ui.js';
 
 const app = $('#app'), loginBox = $('#login');
 let me = null, editor = null, cards = [], ignoreHash = false;
@@ -15,10 +16,11 @@ function showLogin(note) {
       <div class="logo">ElectroNet</div><h1>Iniciar sesión</h1>
       ${note ? `<p class="small">${esc(note)}</p>` : ''}
       <label class="field"><span>Correo</span><input id="l-email" name="email" type="email" autocomplete="username" required></label>
-      <label class="field"><span>Contraseña</span><input id="l-pass" name="password" type="password" autocomplete="current-password" required></label>
+      ${passField('l-pass', 'Contraseña', 'current-password')}
       <p class="alert" id="l-err" role="alert"></p>
       <button class="btn primary" id="l-go">Ingresar</button></form></div>`;
     const form = $('form', loginBox), err = $('#l-err'), go = $('#l-go');
+    wireEyes(form);
     $('#l-email').focus();
     form.onsubmit = async (e) => {
       e.preventDefault();
@@ -40,6 +42,50 @@ setExpiredHandler(() => {
   if (!relogin) relogin = showLogin('Tu sesión terminó. Ingresá de nuevo para seguir; lo que estabas editando se conserva.').finally(() => { relogin = null; });
   return relogin;
 });
+
+/* ---------- Cambio de contraseña ---------- */
+function changePasswordDialog() {
+  const html = `<form class="dlg" id="pw-form" novalidate><h2>Cambiar contraseña</h2>
+    <input type="hidden" autocomplete="username" value="${esc(me.email)}">
+    ${passField('pw-cur', 'Contraseña actual', 'current-password')}
+    ${passField('pw-new', 'Contraseña nueva', 'new-password', '<small>Mínimo ' + MIN_PASSWORD + ' caracteres. Podés escribirla o generar una.</small>')}
+    <div class="row-btns"><button type="button" class="btn" id="pw-gen">Generar contraseña segura</button><button type="button" class="btn" id="pw-copy" disabled>Copiar</button></div>
+    ${passField('pw-rep', 'Repetir la contraseña nueva', 'new-password')}
+    <p class="small">Al guardarla se cierran tus sesiones en otros dispositivos; en este seguís adentro.</p>
+    <p class="alert" id="pw-err" role="alert"></p>
+    <div class="dlg-btns"><button type="button" class="btn" id="pw-cancel">Cancelar</button><button class="btn primary" id="pw-go">Guardar</button></div></form>`;
+  return openDialog(html, (dlg, close) => {
+    const cur = $('#pw-cur', dlg), nw = $('#pw-new', dlg), rep = $('#pw-rep', dlg);
+    const err = $('#pw-err', dlg), copy = $('#pw-copy', dlg), go = $('#pw-go', dlg);
+    wireEyes(dlg);
+    const resetCopy = () => { copy.textContent = 'Copiar'; copy.disabled = !nw.value; };
+    nw.oninput = resetCopy;
+    $('#pw-gen', dlg).onclick = () => {
+      nw.value = rep.value = generatePassword(16);
+      setShown($('[data-eye="pw-new"]', dlg), true);
+      setShown($('[data-eye="pw-rep"]', dlg), true);
+      err.textContent = ''; resetCopy();
+    };
+    copy.onclick = async () => {
+      try { await navigator.clipboard.writeText(nw.value); copy.textContent = 'Copiada'; }
+      catch { err.textContent = 'No se pudo copiar. Seleccioná la contraseña y copiala a mano.'; }
+    };
+    $('#pw-cancel', dlg).onclick = () => close(false);
+    $('#pw-form', dlg).onsubmit = async (e) => {
+      e.preventDefault();
+      if (!cur.value) { err.textContent = 'Escribí tu contraseña actual.'; cur.focus(); return; }
+      if (nw.value.length < MIN_PASSWORD) { err.textContent = `La contraseña nueva debe tener al menos ${MIN_PASSWORD} caracteres.`; nw.focus(); return; }
+      if (nw.value !== rep.value) { err.textContent = 'Las dos contraseñas nuevas no coinciden.'; rep.focus(); return; }
+      go.disabled = true; go.textContent = 'Guardando…'; err.textContent = '';
+      try {
+        await api('password', { method: 'POST', body: { current: cur.value, next: nw.value }, retry: false });
+        close(true);
+      } catch (ex) {
+        err.textContent = ex.message; go.disabled = false; go.textContent = 'Guardar';
+      }
+    };
+  });
+}
 
 /* ---------- Navegación ---------- */
 function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
@@ -120,13 +166,19 @@ function paintRows(q) {
 async function showList() {
   const { budgets } = await api('budgets');
   cards = budgets;
-  const top = `<div class="bar"><div class="bar-in"><span class="logo">ElectroNet</span><span class="spacer"></span><span class="who">${esc(me.name || me.email)}</span><button type="button" class="btn" id="out">Cerrar sesión</button><p class="msg" id="msg" role="status" aria-live="polite"></p></div></div>`;
+  const top = `<div class="bar"><div class="bar-in"><span class="logo">ElectroNet</span><span class="spacer"></span><span class="who">${esc(me.name || me.email)}</span><button type="button" class="btn" id="pw">Cambiar contraseña</button><button type="button" class="btn" id="out">Cerrar sesión</button><p class="msg" id="msg" role="status" aria-live="polite"></p></div></div>`;
   const body = budgets.length
     ? `<div class="list-head"><h1>Presupuestos</h1><div class="row-btns"><input class="search" id="q" type="search" placeholder="Buscar por título, cliente o número" aria-label="Buscar"><a class="btn primary" href="#/nuevo">Nuevo presupuesto</a></div></div>
        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Presupuesto</th><th>Cliente</th><th class="r-al">Total</th><th>Estado</th><th class="r-al">Modificado</th><th></th></tr></thead><tbody id="tbody"></tbody></table></div>`
     : `<div class="empty"><h2>Todavía no hay presupuestos guardados</h2><p>Creá uno en blanco o empezá con el de Trapezoide y la consola para 9 ejes, con todos sus ítems y condiciones cargados.</p><div class="row-btns"><a class="btn primary" href="#/trapezoide">Cargar presupuesto de Trapezoide</a><a class="btn" href="#/nuevo">Nuevo en blanco</a></div></div>`;
   app.innerHTML = `${top}<div class="wrap"><div class="list">${body}</div></div>`;
   if (budgets.length) { paintRows(''); $('#q').oninput = (e) => paintRows(e.target.value); }
+  $('#pw').onclick = async () => {
+    if (!(await changePasswordDialog())) return;
+    const m = $('#msg');
+    m.classList.remove('err');
+    m.textContent = 'Contraseña cambiada. Se cerraron tus sesiones en otros dispositivos.';
+  };
   $('#out').onclick = async () => {
     await api('logout', { method: 'POST', retry: false }).catch(() => {});
     me = null; app.innerHTML = '';

@@ -121,6 +121,12 @@ option { background: var(--sheet); color: var(--ink) }
 .field input, .field textarea { width: 100%; font: inherit; color: inherit; background: var(--sheet); border: 1px solid var(--line); border-radius: 3px; padding: 8px 10px }
 .field input:focus, .field textarea:focus { border-color: var(--accent); outline: 1px solid var(--accent) }
 .field small { color: var(--muted); font-size: 12px }
+.pass { position: relative; display: block }
+.field .pass input { padding-right: 42px }
+.pass input::-ms-reveal, .pass input::-ms-clear { display: none }
+.eye { position: absolute; top: 0; right: 0; bottom: 0; width: 40px; display: grid; place-items: center; border: 0; background: transparent; color: var(--muted); cursor: pointer; border-radius: 0 3px 3px 0; padding: 0 }
+.eye:hover, .eye[aria-pressed="true"] { color: var(--accent) }
+.eye svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
 .login .btn { padding-block: 10px }
 .alert { margin: 0; color: var(--bad); font-size: 13px; font-weight: 500 }
 .alert:empty { display: none }

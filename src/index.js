@@ -1,4 +1,4 @@
-import { currentUser, login, logout, randomToken } from './auth.js';
+import { changePassword, currentUser, login, logout, randomToken } from './auth.js';
 import { totals } from '../public/js/calc.js';
 
 const MAX_BODY = 256 * 1024;
@@ -131,6 +131,12 @@ async function api(req, env, url) {
   const user = await currentUser(req, env);
   if (!user) return fail(401, 'Tu sesión terminó. Volvé a iniciar sesión.');
   if (parts[0] === 'me' && m === 'GET') return json({ user: { email: user.email, name: user.name } });
+  if (parts[0] === 'password' && m === 'POST') {
+    const { current, next } = await readJson(req);
+    const r = await changePassword(req, env, user, current, next);
+    if (r.error) return fail(r.status, r.error);
+    return json({ ok: true });
+  }
   if (parts[0] === 'budgets') return budgets(req, env, user, parts[1], parts[2]);
   return fail(404, 'Ruta inexistente.');
 }

@@ -23,7 +23,9 @@ npm run deploy
 npm run user:add -- tu@correo.com "Tu nombre" --remote
 ```
 
-El último comando pide la contraseña (mínimo 10 caracteres). Si el correo ya existe, cambia la contraseña y cierra sus sesiones. No hay registro público: las cuentas se crean solo con este comando.
+El último comando pide la contraseña (mínimo 10 caracteres). Con `--generar` no la pide: arma una segura de 16 caracteres y la muestra una sola vez al terminar. Si el correo ya existe, cambia la contraseña y cierra sus sesiones. No hay registro público: las cuentas se crean solo con este comando.
+
+Una vez adentro, cada usuario puede cambiar su contraseña desde **Cambiar contraseña**, en la lista de presupuestos. Pide la actual, ofrece **Generar contraseña segura** y **Copiar**, y al guardar cierra las sesiones de los otros dispositivos. Los fallos de la contraseña actual cuentan para el mismo bloqueo de 15 minutos que el inicio de sesión. Los campos de contraseña tienen un ojo para ver lo que se escribe.
 
 Para publicar con cada push, conectá el repo en Workers & Pages → Create → Import a repository, con el comando de deploy `npx wrangler deploy`.
 
@@ -36,6 +38,8 @@ npm run user:add -- tu@correo.com "Tu nombre"
 npm run dev
 npm test
 ```
+
+Para verificar que las pruebas detectan fallas: `node diagnostico/mutar.mjs` aplica 20 mutaciones al cambio de contraseña y al generador, cada una en una copia (nunca toca los archivos reales), de a 3 en paralelo y con un testigo sin mutar. `--autoprueba` verifica el propio corredor. `node diagnostico/e2e-clave.mjs correo clave` prueba el cambio de contraseña contra `npm run dev`.
 
 ## Cómo funciona el envío
 
@@ -52,5 +56,7 @@ npm test
 | `migrations/` | Esquema de D1 |
 | `scripts/user-add.mjs` | Alta de usuarios y cambio de contraseña |
 | `public/js/calc.js` | Cálculos compartidos entre navegador y Worker |
+| `public/js/password.js` | Generador de contraseñas, compartido entre navegador y `user:add` |
+| `diagnostico/` | Mutaciones y prueba de punta a punta del cambio de contraseña |
 | `public/js/` | Interfaz: lista, editor, PDF, envío y vista pública |
 | `public/vendor/`, `public/fonts/` | jsPDF, jsPDF-AutoTable (MIT), Barlow Condensed e IBM Plex Sans (OFL) |

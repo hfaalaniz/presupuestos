@@ -1,25 +1,33 @@
 #!/usr/bin/env node
 // Crea un usuario o cambia su contraseña (y cierra sus sesiones).
-// Uso: npm run user:add -- correo@dominio.com "Nombre" [--remote]
+// Uso: npm run user:add -- correo@dominio.com "Nombre" [--remote] [--generar]
+// Con --generar no pide la contraseña: arma una segura y la muestra una sola vez al terminar.
 import { spawnSync } from 'node:child_process';
 import { pbkdf2Sync, randomBytes, randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ITERATIONS } from '../src/auth.js';
+import { MIN_PASSWORD, generatePassword } from '../public/js/password.js';
 
 const args = process.argv.slice(2);
 const remote = args.includes('--remote');
+const generate = args.includes('--generar');
+const unknown = args.filter((a) => a.startsWith('--') && a !== '--remote' && a !== '--generar');
+if (unknown.length) {
+  console.error('Opción desconocida: ' + unknown.join(', '));
+  process.exit(1);
+}
 const [email, name = ''] = args.filter((a) => !a.startsWith('--'));
 if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-  console.error('Uso: npm run user:add -- correo@dominio.com "Nombre" [--remote]');
+  console.error('Uso: npm run user:add -- correo@dominio.com "Nombre" [--remote] [--generar]');
   process.exit(1);
 }
 
 function readPassword() {
   return new Promise((resolve) => {
     const { stdin, stdout } = process;
-    stdout.write('Contraseña (mínimo 10 caracteres): ');
+    stdout.write('Contraseña (mínimo ' + MIN_PASSWORD + ' caracteres): ');
     let buf = '';
     if (stdin.isTTY) stdin.setRawMode(true);
     stdin.setEncoding('utf8');
@@ -41,9 +49,9 @@ function readPassword() {
   });
 }
 
-const password = await readPassword();
-if (password.length < 10) {
-  console.error('La contraseña debe tener al menos 10 caracteres.');
+const password = generate ? generatePassword(16) : await readPassword();
+if (password.length < MIN_PASSWORD) {
+  console.error('La contraseña debe tener al menos ' + MIN_PASSWORD + ' caracteres.');
   process.exit(1);
 }
 
@@ -65,3 +73,4 @@ const r = spawnSync('npx', ['wrangler', 'd1', 'execute', 'presupuestos', remote 
 rmSync(dir, { recursive: true, force: true });
 if (r.status !== 0) process.exit(r.status || 1);
 console.log(`Listo: ${mail} (${remote ? 'producción' : 'local'}).`);
+if (generate) console.log(`Contraseña generada (guardala ahora, no se vuelve a mostrar): ${password}`);
