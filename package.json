@@ -10,6 +10,7 @@
     "db:remote": "wrangler d1 migrations apply presupuestos --remote",
     "user:add": "node scripts/user-add.mjs",
     "catalogo:cargar": "node scripts/catalogo-cargar.mjs",
+    "db:bajar": "node scripts/db-bajar.mjs",
     "test": "node --test"
   },
   "devDependencies": {

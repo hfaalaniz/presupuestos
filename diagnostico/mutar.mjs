@@ -1,4 +1,4 @@
-// Mutaciones del cambio de contraseña, del generador y del catálogo. Nunca toca los archivos reales:
+// Mutaciones del cambio de contraseña, del generador, del catálogo y de db:bajar. Nunca toca los archivos reales:
 // cada mutación corre en su propia copia (diagnostico/copias/), de a 3 en paralelo, con
 // corte en la primera falla y un testigo sin mutar que corre en bucle. Si el testigo falla
 // una sola vez, la corrida no vale.
@@ -14,7 +14,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const COPIES = join(ROOT, 'diagnostico', 'copias');
 const PARALLEL = 3;
 const TIMEOUT_MS = 60000;
-const PARTS = ['src', 'public/js', 'test', 'migrations', 'package.json'];
+const PARTS = ['src', 'public/js', 'scripts', 'test', 'migrations', 'package.json'];
 
 const M = (name, file, from, to) => ({ name, file, from, to });
 const MUTATIONS = [
@@ -60,6 +60,16 @@ const MUTATIONS = [
   M('acepta tipos que no son texto', 'public/js/catalogo.js', "    if (typeof v !== 'string') return { error: 'El ítem tiene un formato inválido.' };\n", "    if (typeof v !== 'string') { out[k] = String(v); continue; }\n"),
   M('al presupuesto sin el detalle', 'public/js/catalogo.js', 'd: c.x ? `${c.d}\\n${c.x}` : c.d', 'd: c.d'),
   M('al presupuesto sin la cantidad', 'public/js/catalogo.js', 'q: String(q)', "q: '1'"),
+  // db:bajar
+  M('bajar: no borra lo viejo', 'scripts/db-bajar-sql.mjs', '  for (const t of Object.keys(TABLES)) out.push(`DELETE FROM ${t} WHERE user_id = ${uid};`);\n', ''),
+  M('bajar: borra de todos los usuarios', 'scripts/db-bajar-sql.mjs', 'out.push(`DELETE FROM ${t} WHERE user_id = ${uid};`)', 'out.push(`DELETE FROM ${t};`)'),
+  M('bajar: sin escapar comillas', 'scripts/db-bajar-sql.mjs', "return `'${v.replace(/'/g, \"''\")}'`;", "return `'${v}'`;"),
+  M('bajar: nulos como texto', 'scripts/db-bajar-sql.mjs', "if (v === null || v === undefined) return 'NULL';", "if (v === null || v === undefined) return \"''\";"),
+  M('bajar: acepta números inválidos', 'scripts/db-bajar-sql.mjs', '    if (!Number.isFinite(v)) throw new Error(`Número inválido: ${v}`);\n', ''),
+  M('bajar: acepta tipos raros', 'scripts/db-bajar-sql.mjs', '  throw new Error(`Valor de tipo ${typeof v} no soportado.`);', "  return 'NULL';"),
+  M('bajar: falta una columna', 'scripts/db-bajar-sql.mjs', "'share_token', 'shared_data', 'shared_at',", "'share_token', 'shared_data',"),
+  M('bajar: huella sin ordenar', 'scripts/db-bajar-sql.mjs', '[...(rows[t] || [])].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))', '[...(rows[t] || [])]'),
+  M('bajar: huella ciega a valores', 'scripts/db-bajar-sql.mjs', '.map((r) => cols.map((c) => r[c] ?? null))', '.map((r) => r.id)'),
   M('agrupado ordena', 'public/js/catalogo.js', '  const out = [];\n  for (const c of list) {', '  const out = [];\n  for (const c of [...list].sort((a, b) => a.producto.localeCompare(b.producto))) {'),
 ];
 

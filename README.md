@@ -39,6 +39,8 @@ npm run dev
 npm test
 ```
 
+Para traer a la base local el catálogo y los presupuestos de la nube: `npm run db:bajar -- tu@correo.com`. En la nube sólo lee. En local reemplaza los de ese usuario, sin tocar su contraseña ni sus sesiones, y al final verifica que las dos copias quedaron iguales. El usuario tiene que existir en las dos bases. Los enlaces enviados a clientes siguen funcionando sólo en la nube.
+
 Para verificar que las pruebas detectan fallas: `node diagnostico/mutar.mjs` aplica 40 mutaciones al cambio de contraseña, al generador y al catálogo, cada una en una copia (nunca toca los archivos reales), de a 3 en paralelo y con un testigo sin mutar. `--autoprueba` verifica el propio corredor. `node diagnostico/e2e-clave.mjs correo clave` y `node diagnostico/e2e-catalogo.mjs correo clave` prueban contra `npm run dev`.
 
 ## Catálogo de ítems
