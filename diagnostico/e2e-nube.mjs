@@ -3,8 +3,9 @@
 // (--persist-to), así no toca la base local de trabajo ni producción.
 // Uso: node diagnostico/e2e-nube.mjs puertoLocal puertoNube correo clave
 // Los dos servidores tienen que estar corriendo y el usuario existir en las dos bases con esa clave.
+// En lugar del puerto de la nube puede ir una dirección completa (la nube real: ver e2e-nube-prod.mjs).
 const [pl, pn, mail, pass] = process.argv.slice(2);
-const LOCAL = 'http://localhost:' + pl, NUBE = 'http://localhost:' + pn;
+const LOCAL = 'http://localhost:' + pl, NUBE = /^https?:\/\//.test(pn) ? pn.replace(/\/$/, '') : 'http://localhost:' + pn;
 let fails = 0;
 function check(name, ok, extra = '') {
   if (!ok) fails++;
