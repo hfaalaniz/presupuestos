@@ -47,6 +47,8 @@ Para verificar que las pruebas detectan fallas: `node diagnostico/mutar.mjs` apl
 
 La tabla nace en `migrations/0002_catalogo.sql`. En producción hay que aplicarla con `npm run db:remote` antes de publicar.
 
+Sin entrar a la app, `npm run catalogo:cargar -- correo@dominio.com [--remote]` hace la misma carga inicial. Tampoco carga nada si el usuario ya tiene ítems.
+
 ## Cómo funciona el envío
 
 - **Enviar** guarda el presupuesto y crea un enlace `/p/<token>` con una copia de esa versión. Los cambios posteriores no llegan al cliente hasta que vuelvas a abrir **Enviar**. El enlace se mantiene y se puede desactivar.
