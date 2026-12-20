@@ -64,6 +64,6 @@ La tabla nace en `migrations/0002_catalogo.sql`. En producción hay que aplicarl
 | `public/js/calc.js` | Cálculos compartidos entre navegador y Worker |
 | `public/js/catalogo*.js` | Catálogo: validación compartida, ítems base y pantallas |
 | `public/js/password.js` | Generador de contraseñas, compartido entre navegador y `user:add` |
-| `diagnostico/` | Mutaciones y prueba de punta a punta del cambio de contraseña |
+| `diagnostico/` | Mutaciones y pruebas de punta a punta (contraseña y catálogo) |
 | `public/js/` | Interfaz: lista, editor, PDF, envío y vista pública |
 | `public/vendor/`, `public/fonts/` | jsPDF, jsPDF-AutoTable (MIT), Barlow Condensed e IBM Plex Sans (OFL) |
