@@ -1,4 +1,4 @@
-// Mutaciones del cambio de contraseña, del generador, del catálogo y de db:bajar. Nunca toca los archivos reales:
+// Mutaciones del cambio de contraseña, del generador, del catálogo y de la sincronización (db:bajar, db:subir, db:restaurar). Nunca toca los archivos reales:
 // cada mutación corre en su propia copia (diagnostico/copias/), de a 3 en paralelo, con
 // corte en la primera falla y un testigo sin mutar que corre en bucle. Si el testigo falla
 // una sola vez, la corrida no vale.
@@ -70,6 +70,28 @@ const MUTATIONS = [
   M('bajar: falta una columna', 'scripts/db-bajar-sql.mjs', "'share_token', 'shared_data', 'shared_at',", "'share_token', 'shared_data',"),
   M('bajar: huella sin ordenar', 'scripts/db-bajar-sql.mjs', '[...(rows[t] || [])].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))', '[...(rows[t] || [])]'),
   M('bajar: huella ciega a valores', 'scripts/db-bajar-sql.mjs', '.map((r) => cols.map((c) => r[c] ?? null))', '.map((r) => r.id)'),
+  M('bajar: sin tope de tamaño', 'scripts/db-bajar-sql.mjs', '      if (new TextEncoder().encode(st).length > MAX_STATEMENT) {', '      if (false) {'),
+  // db:subir y db:restaurar
+  M('subir: sin exigir bajada previa', 'scripts/sync.mjs', '  if (!snap) throw new SyncError(', '  if (false) throw new SyncError('),
+  M('subir: no mira si la nube cambió', 'scripts/sync.mjs', '  if (fingerprint(remote) !== fingerprint(snap)) {\n    throw new SyncError(`La nube cambió desde', '  if (false) {\n    throw new SyncError(`La nube cambió desde'),
+  M('subir: sin --confirmar igual escribe', 'scripts/sync.mjs', "  if (!confirmar) return { status: 'resumen', diff: d };\n  const sql = buildLocalSql(local, remoteId);\n  const backup = store.saveBackup(mail, remote);", "  const sql = buildLocalSql(local, remoteId);\n  const backup = store.saveBackup(mail, remote);"),
+  M('subir: sin respaldo', 'scripts/sync.mjs', '  const backup = store.saveBackup(mail, remote);\n  // Otra mirada', "  const backup = '';\n  // Otra mirada"),
+  M('subir: respalda lo local en vez de la nube', 'scripts/sync.mjs', '  const backup = store.saveBackup(mail, remote);\n  // Otra mirada', '  const backup = store.saveBackup(mail, local);\n  // Otra mirada'),
+  M('subir: sin la segunda mirada', 'scripts/sync.mjs', "  if (fingerprint(await readAll(io, 'remote', mail)) !== fingerprint(snap)) {", '  if (false) {'),
+  M('subir: sin verificar al final', 'scripts/sync.mjs', '  if (fingerprint(after) !== fingerprint(local)) {', '  if (false) {'),
+  M('subir: no actualiza la foto', 'scripts/sync.mjs', '  store.saveSnapshot(mail, after);\n  return { status: \'subido\'', "  return { status: 'subido'"),
+  M('subir: escribe con el id local', 'scripts/sync.mjs', '  const sql = buildLocalSql(local, remoteId);', "  const sql = buildLocalSql(local, await userId(io, 'local', mail));"),
+  M('subir: nada nunca', 'scripts/sync.mjs', "  if (isEmpty(d)) return { status: 'nada', diff: d };\n  if (!confirmar) return { status: 'resumen', diff: d };\n  const sql", "  if (!confirmar) return { status: 'resumen', diff: d };\n  const sql"),
+  M('bajar: no guarda la foto', 'scripts/sync.mjs', '  store.saveSnapshot(mail, remote);\n', ''),
+  M('diff: cambios invisibles', 'scripts/sync.mjs', "const same = (x, y) => cols.every((c) => (x[c] ?? null) === (y[c] ?? null));", 'const same = () => true;'),
+  M('diff: sin enlaces rotos por borrado', 'scripts/sync.mjs', '    ...out.budgets.deleted.filter((r) => r.share_token),\n', ''),
+  M('diff: sin enlaces quitados', 'scripts/sync.mjs', '    ...out.budgets.changed.filter((c) => c.from.share_token && c.from.share_token !== c.to.share_token).map((c) => c.from),\n', ''),
+  M('describe: sin aviso de enlaces', 'scripts/sync.mjs', '  if (d.brokenLinks.length) {', '  if (false) {'),
+  M('correo sin control', 'scripts/sync.mjs', "  if (!validMail(mail)) throw new SyncError(`Correo no válido: ${mail}`);\n", ''),
+  M('correo laxo', 'scripts/sync.mjs', '/^[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+$/', '/^[^@\\s]+@[^@\\s]+$/'),
+  M('restaurar: sin --confirmar igual escribe', 'scripts/sync.mjs', "  if (!confirmar) return { status: 'resumen', diff: d, mail: b.mail };\n", ''),
+  M('restaurar: sin control del correo del respaldo', 'scripts/sync.mjs', '  if (!validMail(b.mail)) throw new SyncError(', '  if (false) throw new SyncError('),
+  M('restaurar: no respalda lo de antes', 'scripts/sync.mjs', '  const backup = store.saveBackup(b.mail, remote);\n  await io.exec', "  const backup = '';\n  await io.exec"),
   M('agrupado ordena', 'public/js/catalogo.js', '  const out = [];\n  for (const c of list) {', '  const out = [];\n  for (const c of [...list].sort((a, b) => a.producto.localeCompare(b.producto))) {'),
 ];
 

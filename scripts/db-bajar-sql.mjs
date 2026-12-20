@@ -1,5 +1,5 @@
-// SQL que deja el catálogo y los presupuestos de un usuario local iguales a los de la nube.
-// Se separa de db-bajar.mjs para probarlo sin wrangler.
+// SQL que deja el catálogo y los presupuestos de un usuario de una base iguales a los de la otra.
+// Lo usan db:bajar (nube a local), db:subir y db:restaurar (a la nube). Sin wrangler, para probarlo.
 export const TABLES = {
   catalog: ['id', 'producto', 'seccion', 'd', 'x', 'u', 'p', 'orden', 'created_at', 'updated_at'],
   budgets: ['id', 'numero', 'cliente', 'titulo', 'total', 'sin_precio', 'data', 'version', 'share_token', 'shared_data', 'shared_at', 'created_at', 'updated_at'],
@@ -15,14 +15,21 @@ export function sqlValue(v) {
   throw new Error(`Valor de tipo ${typeof v} no soportado.`);
 }
 
-/** rows: {catalog: [...], budgets: [...]} leídos de la nube; userId: el id del usuario LOCAL. */
+// Tope de D1 para una sentencia SQL.
+export const MAX_STATEMENT = 100000;
+
+/** rows: {catalog: [...], budgets: [...]} de la base de origen; userId: el id del usuario en la de DESTINO. */
 export function buildLocalSql(rows, userId) {
   const uid = sqlValue(userId);
   const out = [];
   for (const t of Object.keys(TABLES)) out.push(`DELETE FROM ${t} WHERE user_id = ${uid};`);
   for (const [t, cols] of Object.entries(TABLES)) {
     for (const r of rows[t] || []) {
-      out.push(`INSERT INTO ${t} (user_id, ${cols.join(', ')}) VALUES (${uid}, ${cols.map((c) => sqlValue(r[c])).join(', ')});`);
+      const st = `INSERT INTO ${t} (user_id, ${cols.join(', ')}) VALUES (${uid}, ${cols.map((c) => sqlValue(r[c])).join(', ')});`;
+      if (new TextEncoder().encode(st).length > MAX_STATEMENT) {
+        throw new Error(`El registro ${r.id} de ${t} es demasiado grande para copiarlo (más de ${MAX_STATEMENT} bytes): no se copió nada.`);
+      }
+      out.push(st);
     }
   }
   return out.join('\n') + '\n';

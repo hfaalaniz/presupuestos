@@ -39,7 +39,15 @@ npm run dev
 npm test
 ```
 
-Para traer a la base local el catálogo y los presupuestos de la nube: `npm run db:bajar -- tu@correo.com`. En la nube sólo lee. En local reemplaza los de ese usuario, sin tocar su contraseña ni sus sesiones, y al final verifica que las dos copias quedaron iguales. El usuario tiene que existir en las dos bases. Los enlaces enviados a clientes siguen funcionando sólo en la nube.
+### Sincronizar con la nube
+
+Copian el catálogo y los presupuestos de un usuario, que tiene que existir en las dos bases. Nunca tocan su contraseña, sus sesiones ni los datos de otros usuarios, y al final comparan las dos copias campo por campo.
+
+- `npm run db:bajar -- tu@correo.com`: de la nube a local. En la nube sólo lee. Guarda en `.sync/` (fuera de git) cómo estaba la nube.
+- `npm run db:subir -- tu@correo.com`: de local a la nube. Sin `--confirmar` sólo muestra qué cambiaría y avisa si se rompe algún enlace enviado a un cliente. Se niega si la nube cambió desde la última bajada o subida: en ese caso hay que bajar primero. Con `--confirmar` guarda la nube de antes en `.sync/respaldos/`, escribe y verifica.
+- `npm run db:restaurar -- .sync/respaldos/archivo.json`: vuelve la nube a un respaldo (con `--confirmar`; antes respalda el estado actual). Después hay que bajar.
+
+La forma de trabajo es: bajar, editar en local y subir. Los enlaces enviados a clientes funcionan sólo en la nube. `node diagnostico/e2e-sync.mjs tu@correo.com` prueba todo contra la nube real con un usuario temporal, y verifica que los datos de `tu@correo.com` no cambien.
 
 Para verificar que las pruebas detectan fallas: `node diagnostico/mutar.mjs` aplica 40 mutaciones al cambio de contraseña, al generador y al catálogo, cada una en una copia (nunca toca los archivos reales), de a 3 en paralelo y con un testigo sin mutar. `--autoprueba` verifica el propio corredor. `node diagnostico/e2e-clave.mjs correo clave` y `node diagnostico/e2e-catalogo.mjs correo clave` prueban contra `npm run dev`.
 

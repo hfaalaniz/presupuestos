@@ -11,6 +11,8 @@
     "user:add": "node scripts/user-add.mjs",
     "catalogo:cargar": "node scripts/catalogo-cargar.mjs",
     "db:bajar": "node scripts/db-bajar.mjs",
+    "db:subir": "node scripts/db-subir.mjs",
+    "db:restaurar": "node scripts/db-restaurar.mjs",
     "test": "node --test"
   },
   "devDependencies": {

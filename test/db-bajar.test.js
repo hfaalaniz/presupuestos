@@ -74,6 +74,14 @@ test('copia todas las columnas del esquema, salvo user_id', () => {
     assert.deepEqual([...cols].sort(), schema.sort(), `columnas de ${t}`);
   }
 });
+test('un registro más grande que el tope de D1 no se copia, y no se copia nada', () => {
+  const big = structuredClone(NUBE);
+  big.budgets[1].data = 'x'.repeat(100000);
+  assert.throws(() => buildLocalSql(big, 'yo'), /b2 de budgets es demasiado grande/);
+  const ok = structuredClone(NUBE);
+  ok.budgets[1].data = 'x'.repeat(99000);
+  assert.doesNotThrow(() => buildLocalSql(ok, 'yo'));
+});
 test('valores SQL', () => {
   assert.equal(sqlValue("O'Brien"), "'O''Brien'");
   assert.equal(sqlValue(null), 'NULL');

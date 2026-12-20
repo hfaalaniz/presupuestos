@@ -4,3 +4,4 @@ node_modules/
 *.log
 diagnostico/copias/
 diagnostico/mutar_testigo_*.txt
+.sync/
