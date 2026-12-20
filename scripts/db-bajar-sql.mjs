@@ -1,9 +1,8 @@
 // SQL que deja el catálogo y los presupuestos de un usuario de una base iguales a los de la otra.
 // Lo usan db:bajar (nube a local), db:subir y db:restaurar (a la nube). Sin wrangler, para probarlo.
-export const TABLES = {
-  catalog: ['id', 'producto', 'seccion', 'd', 'x', 'u', 'p', 'orden', 'created_at', 'updated_at'],
-  budgets: ['id', 'numero', 'cliente', 'titulo', 'total', 'sin_precio', 'data', 'version', 'share_token', 'shared_data', 'shared_at', 'created_at', 'updated_at'],
-};
+// Las tablas y la huella viven en src/sync-core.js, que también usa la app.
+import { TABLES, fingerprint } from '../src/sync-core.js';
+export { TABLES, fingerprint };
 
 export function sqlValue(v) {
   if (v === null || v === undefined) return 'NULL';
@@ -33,10 +32,4 @@ export function buildLocalSql(rows, userId) {
     }
   }
   return out.join('\n') + '\n';
-}
-
-/** Forma comparable de las filas (sin user_id), para verificar que las dos bases quedaron iguales. */
-export function fingerprint(rows) {
-  return JSON.stringify(Object.entries(TABLES).map(([t, cols]) =>
-    [...(rows[t] || [])].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).map((r) => cols.map((c) => r[c] ?? null))));
 }

@@ -2,23 +2,10 @@ import { changePassword, currentUser, login, logout, randomToken } from './auth.
 import { totals } from '../public/js/calc.js';
 import { checkCatalogItem } from '../public/js/catalogo.js';
 import { CATALOGO_BASE } from '../public/js/catalogo-base.js';
+import { HttpError, NO_CACHE, fail, json, readJson } from './http.js';
+import { nubeActiva, nubeApi, syncApi } from './sync.js';
 
-const MAX_BODY = 256 * 1024;
-const NO_CACHE = { 'cache-control': 'no-store' };
 const PUBLIC_HEADERS = { 'x-robots-tag': 'noindex, nofollow', 'referrer-policy': 'no-referrer', ...NO_CACHE };
-
-const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), {
-  status,
-  headers: { 'content-type': 'application/json; charset=utf-8', ...NO_CACHE, ...headers },
-});
-const fail = (status, error) => json({ error }, status);
-
-async function readJson(req) {
-  const text = await req.text();
-  if (new TextEncoder().encode(text).length > MAX_BODY) throw new HttpError(413, 'El presupuesto es demasiado grande.');
-  try { return JSON.parse(text); } catch { throw new HttpError(400, 'Los datos enviados no son válidos.'); }
-}
-class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
 
 function checkData(d) {
   const ok = d && typeof d === 'object' && !Array.isArray(d)
@@ -174,7 +161,7 @@ async function api(req, env, url) {
     const { email, password } = await readJson(req);
     const r = await login(req, env, email, password);
     if (r.error) return fail(r.status, r.error);
-    return json({ user: { email: r.user.email, name: r.user.name } }, 200, { 'set-cookie': r.cookie });
+    return json({ user: { email: r.user.email, name: r.user.name }, nube: nubeActiva(env, url) }, 200, { 'set-cookie': r.cookie });
   }
   if (parts[0] === 'logout' && m === 'POST') {
     return json({ ok: true }, 200, { 'set-cookie': await logout(req, env) });
@@ -182,7 +169,7 @@ async function api(req, env, url) {
 
   const user = await currentUser(req, env);
   if (!user) return fail(401, 'Tu sesión terminó. Volvé a iniciar sesión.');
-  if (parts[0] === 'me' && m === 'GET') return json({ user: { email: user.email, name: user.name } });
+  if (parts[0] === 'me' && m === 'GET') return json({ user: { email: user.email, name: user.name }, nube: nubeActiva(env, url) });
   if (parts[0] === 'password' && m === 'POST') {
     const { current, next } = await readJson(req);
     const r = await changePassword(req, env, user, current, next);
@@ -191,6 +178,8 @@ async function api(req, env, url) {
   }
   if (parts[0] === 'budgets') return budgets(req, env, user, parts[1], parts[2]);
   if (parts[0] === 'catalog' && !parts[2]) return catalog(req, env, user, parts[1]);
+  if (parts[0] === 'sync') return syncApi(req, env, user, parts.slice(1));
+  if (parts[0] === 'nube') return nubeApi(req, env, user, parts.slice(1), url);
   return fail(404, 'Ruta inexistente.');
 }
 

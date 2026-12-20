@@ -2,12 +2,13 @@ import { api, setExpiredHandler } from './api.js';
 import { blankBudget, money, nextNumero } from './calc.js';
 import { Editor } from './editor.js';
 import { leaveCatalog, showCatalog } from './catalogo-ui.js';
+import { leaveNube, showNube } from './nube-ui.js';
 import { trapezoide } from './trapezoide.js';
 import { MIN_PASSWORD, generatePassword } from './password.js';
 import { $, ask, dateTime, esc, openDialog, passField, setShown, wireEyes } from './ui.js';
 
 const app = $('#app'), loginBox = $('#login');
-let me = null, editor = null, cards = [], ignoreHash = false;
+let me = null, nubeOn = false, editor = null, cards = [], ignoreHash = false;
 
 /* ---------- Inicio de sesión ---------- */
 function showLogin(note) {
@@ -30,7 +31,7 @@ function showLogin(note) {
       go.disabled = true; go.textContent = 'Ingresando…'; err.textContent = '';
       try {
         const r = await api('login', { method: 'POST', body: { email, password }, retry: false });
-        me = r.user; loginBox.hidden = true; loginBox.innerHTML = ''; app.hidden = false;
+        me = r.user; nubeOn = !!r.nube; loginBox.hidden = true; loginBox.innerHTML = ''; app.hidden = false;
         resolve();
       } catch (ex) {
         err.textContent = ex.message; go.disabled = false; go.textContent = 'Ingresar'; $('#l-pass').value = ''; $('#l-pass').focus();
@@ -115,10 +116,12 @@ async function route() {
   currentHash = location.hash;
   closeEditor();
   leaveCatalog(app);
+  leaveNube(app);
   const h = location.hash;
   const m = h.match(/^#\/b\/([\w-]+)$/);
   try {
     if (h === '#/catalogo') await showCatalog(app);
+    else if (h === '#/nube' && nubeOn) await showNube(app);
     else if (h === '#/nuevo' || h === '#/trapezoide') await openNew(h === '#/trapezoide');
     else if (m) await openExisting(m[1]);
     else await showList();
@@ -169,7 +172,7 @@ function paintRows(q) {
 async function showList() {
   const { budgets } = await api('budgets');
   cards = budgets;
-  const top = `<div class="bar"><div class="bar-in"><span class="logo">ElectroNet</span><span class="spacer"></span><span class="who">${esc(me.name || me.email)}</span><a class="btn" href="#/catalogo">Catálogo</a><button type="button" class="btn" id="pw">Cambiar contraseña</button><button type="button" class="btn" id="out">Cerrar sesión</button><p class="msg" id="msg" role="status" aria-live="polite"></p></div></div>`;
+  const top = `<div class="bar"><div class="bar-in"><span class="logo">ElectroNet</span><span class="spacer"></span><span class="who">${esc(me.name || me.email)}</span><a class="btn" href="#/catalogo">Catálogo</a>${nubeOn ? '<a class="btn" href="#/nube">Nube</a>' : ''}<button type="button" class="btn" id="pw">Cambiar contraseña</button><button type="button" class="btn" id="out">Cerrar sesión</button><p class="msg" id="msg" role="status" aria-live="polite"></p></div></div>`;
   const body = budgets.length
     ? `<div class="list-head"><h1>Presupuestos</h1><div class="row-btns"><input class="search" id="q" type="search" placeholder="Buscar por título, cliente o número" aria-label="Buscar"><a class="btn primary" href="#/nuevo">Nuevo presupuesto</a></div></div>
        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Presupuesto</th><th>Cliente</th><th class="r-al">Total</th><th>Estado</th><th class="r-al">Modificado</th><th></th></tr></thead><tbody id="tbody"></tbody></table></div>`
@@ -213,7 +216,7 @@ async function showList() {
 (async () => {
   try {
     const r = await api('me', { retry: false });
-    me = r.user;
+    me = r.user; nubeOn = !!r.nube;
     app.hidden = false;
   } catch (e) {
     if (e.status === 401) await showLogin();

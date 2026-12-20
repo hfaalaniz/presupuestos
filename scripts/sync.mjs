@@ -3,6 +3,9 @@
 // store guarda la foto de la nube de la última sincronización y los respaldos (sync-store.mjs).
 // Los scripts db-bajar, db-subir y db-restaurar sólo conectan esto con wrangler.
 import { TABLES, buildLocalSql, fingerprint, sqlValue } from './db-bajar-sql.mjs';
+import { describe, diff, isEmpty } from '../src/sync-core.js';
+
+export { describe, diff, isEmpty };
 
 export class SyncError extends Error {}
 
@@ -29,49 +32,6 @@ export async function readAll(io, where, mail) {
     rows[t] = await io.query(where, `SELECT ${cols.join(', ')} FROM ${t} WHERE user_id = (SELECT id FROM users WHERE email = ${sqlValue(mail)})`);
   }
   return rows;
-}
-
-/** Diferencias para pasar de `from` a `to`, por id. */
-export function diff(from, to) {
-  const out = {};
-  for (const [t, cols] of Object.entries(TABLES)) {
-    const a = new Map((from[t] || []).map((r) => [r.id, r])), b = new Map((to[t] || []).map((r) => [r.id, r]));
-    const same = (x, y) => cols.every((c) => (x[c] ?? null) === (y[c] ?? null));
-    out[t] = {
-      added: [...b.values()].filter((r) => !a.has(r.id)),
-      changed: [...b.values()].filter((r) => a.has(r.id) && !same(a.get(r.id), r)).map((r) => ({ from: a.get(r.id), to: r })),
-      deleted: [...a.values()].filter((r) => !b.has(r.id)),
-    };
-  }
-  // Enlaces de clientes que dejarían de funcionar: presupuesto borrado, o con el enlace quitado o cambiado.
-  out.brokenLinks = [
-    ...out.budgets.deleted.filter((r) => r.share_token),
-    ...out.budgets.changed.filter((c) => c.from.share_token && c.from.share_token !== c.to.share_token).map((c) => c.from),
-  ];
-  return out;
-}
-export const isEmpty = (d) => Object.keys(TABLES).every((t) => !d[t].added.length && !d[t].changed.length && !d[t].deleted.length);
-
-const label = { catalog: (r) => r.d, budgets: (r) => [r.numero, r.titulo || r.cliente].filter(Boolean).join(' · ') || 'Sin título' };
-const names = (t, list) => {
-  const n = list.map(label[t]);
-  return n.length > 8 ? `${n.slice(0, 8).join('; ')}; y ${n.length - 8} más` : n.join('; ');
-};
-/** Resumen en castellano de un diff. */
-export function describe(d) {
-  const lines = [];
-  for (const [t, title] of [['catalog', 'Catálogo'], ['budgets', 'Presupuestos']]) {
-    const x = d[t];
-    const parts = [];
-    if (x.added.length) parts.push(`${x.added.length} nuevos (${names(t, x.added)})`);
-    if (x.changed.length) parts.push(`${x.changed.length} cambiados (${names(t, x.changed.map((c) => c.to))})`);
-    if (x.deleted.length) parts.push(`${x.deleted.length} quitados (${names(t, x.deleted)})`);
-    lines.push(`${title}: ${parts.length ? parts.join(', ') : 'sin cambios'}.`);
-  }
-  if (d.brokenLinks.length) {
-    lines.push(`ATENCIÓN: dejarían de funcionar los enlaces enviados al cliente de: ${names('budgets', d.brokenLinks)}.`);
-  }
-  return lines.join('\n');
 }
 
 /** Nube → local. Guarda la foto de la nube para que db:subir sepa si cambió después. */
