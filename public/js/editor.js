@@ -3,6 +3,7 @@ import { api } from './api.js';
 import { ask, dateTime, esc, fileBase, saveBlob } from './ui.js';
 import { buildPdf } from './pdf.js';
 import { openSend } from './send.js';
+import { pickFromCatalog } from './catalogo-ui.js';
 
 const fi = (k, v, ph, cls, extra) => `<input id="f-${esc(k)}" data-k="${esc(k)}" value="${esc(v)}"${ph ? ` placeholder="${esc(ph)}"` : ''}${cls ? ` class="${cls}"` : ''}${extra || ''}>`;
 const ta = (k, v, ph, cls, label) => `<textarea id="f-${esc(k)}" rows="1" data-k="${esc(k)}"${ph ? ` placeholder="${esc(ph)}"` : ''}${cls ? ` class="${cls}"` : ''}${label ? ` aria-label="${esc(label)}"` : ''}>${esc(v)}</textarea>`;
@@ -36,7 +37,7 @@ export class Editor {
       if (!b) return;
       if (b.dataset.del) { const [n, i] = b.dataset.del.split(':'); this.state[n].splice(+i, 1); this.markDirty(); this.render(); return; }
       if (b.dataset.add) { this.addRow(b.dataset.add); return; }
-      const fn = { back: () => this.onLeave(), save: () => this.save(), pdf: () => this.pdf(), send: () => this.send(), chip: () => this.focusPending() }[b.id];
+      const fn = { back: () => this.onLeave(), save: () => this.save(), pdf: () => this.pdf(), send: () => this.send(), chip: () => this.focusPending(), cat: () => this.fromCatalog() }[b.id];
       if (fn) fn();
     };
     this._gr = () => this.growAll();
@@ -52,6 +53,17 @@ export class Editor {
     const idx = n === 'cond' ? arr.length - 2 : arr.length - 1;
     const el = document.getElementById(n === 'items' ? `f-items.${idx}.d` : n === 'alcance' || n === 'cond' ? `f-${n}.${idx}.l` : `f-${n}.${idx}`);
     if (el) el.focus();
+  }
+  async fromCatalog() {
+    let picked;
+    try { picked = await pickFromCatalog(); } catch (e) { this.message(e.message, true); return; }
+    if (!picked || !picked.length) return;
+    const first = this.state.items.length;
+    this.state.items.push(...picked);
+    this.sync();
+    this.message(`${picked.length === 1 ? 'Agregué 1 ítem' : `Agregué ${picked.length} ítems`} del catálogo.`);
+    const el = document.getElementById(`f-items.${first}.d`);
+    if (el) el.scrollIntoView({ block: 'center' });
   }
   view() {
     const s = this.state;
@@ -90,7 +102,7 @@ export class Editor {
       <section><h2>Objeto y alcance</h2>${ta('intro', s.intro, 'Descripción general', '', 'Descripción general')}<div>${alcance}</div><button type="button" class="add" data-add="alcance">Agregar punto</button></section>
       <section><h2>Detalle de precios</h2><p class="small">Precios en dólares estadounidenses (USD). Un ítem sin precio queda “A cotizar” y no suma al total.</p><div class="rows">
         <div class="r hd"><div class="n">N.º</div><div>Descripción</div><div class="num">Cant.</div><div>Unidad</div><div class="num">Precio unit.</div><div class="num">Subtotal</div><span></span></div>${rows}</div>
-        <button type="button" class="add" data-add="items">Agregar ítem</button>
+        <div class="row-btns"><button type="button" class="add" data-add="items">Agregar ítem</button><button type="button" class="add" id="cat">Agregar desde el catálogo</button></div>
         <div class="tot"><div><span id="t-neto-l"></span><span class="v" id="t-neto"></span></div>
         <div><label for="f-desc">Descuento ${fi('desc', s.desc, '0', 'opt pct', ' type="number" min="0" max="100" step="0.5"')} %</label><span class="v" id="t-desc"></span></div>
         <div id="t-base-r"><span id="t-base-l"></span><span class="v" id="t-base"></span></div>

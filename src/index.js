@@ -1,5 +1,7 @@
 import { changePassword, currentUser, login, logout, randomToken } from './auth.js';
 import { totals } from '../public/js/calc.js';
+import { checkCatalogItem } from '../public/js/catalogo.js';
+import { CATALOGO_BASE } from '../public/js/catalogo-base.js';
 
 const MAX_BODY = 256 * 1024;
 const NO_CACHE = { 'cache-control': 'no-store' };
@@ -96,6 +98,56 @@ async function budgets(req, env, user, id, action) {
   return fail(405, 'Método no permitido.');
 }
 
+const CAT_COLS = 'id, producto, seccion, d, x, u, p, orden, updated_at';
+function catalogItem(body) {
+  const c = checkCatalogItem(body && body.item);
+  if (c.error) throw new HttpError(400, c.error);
+  return c;
+}
+async function catalog(req, env, user, id) {
+  const m = req.method;
+  if (id === 'cargar-base') {
+    if (m !== 'POST') return fail(405, 'Método no permitido.');
+    const has = await env.DB.prepare('SELECT 1 FROM catalog WHERE user_id = ? LIMIT 1').bind(user.id).first();
+    if (has) return fail(409, 'El catálogo ya tiene ítems: la carga inicial es sólo para un catálogo vacío.');
+    const now = Date.now();
+    await env.DB.batch(CATALOGO_BASE.map((c, i) => env.DB.prepare(
+      'INSERT INTO catalog (id, user_id, producto, seccion, d, x, u, p, orden, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    ).bind(crypto.randomUUID(), user.id, c.producto, c.seccion, c.d, c.x, c.u, c.p, i + 1, now, now)));
+    return json({ added: CATALOGO_BASE.length }, 201);
+  }
+  if (!id) {
+    if (m === 'GET') {
+      const { results } = await env.DB.prepare(`SELECT ${CAT_COLS} FROM catalog WHERE user_id = ? ORDER BY orden, created_at`).bind(user.id).all();
+      return json({ items: results });
+    }
+    if (m === 'POST') {
+      const c = catalogItem(await readJson(req)), now = Date.now(), newId = crypto.randomUUID();
+      const last = await env.DB.prepare('SELECT MAX(orden) AS n FROM catalog WHERE user_id = ?').bind(user.id).first();
+      const orden = ((last && last.n) || 0) + 1;
+      await env.DB.prepare(
+        'INSERT INTO catalog (id, user_id, producto, seccion, d, x, u, p, orden, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+      ).bind(newId, user.id, c.producto, c.seccion, c.d, c.x, c.u, c.p, orden, now, now).run();
+      return json({ item: { id: newId, ...c, orden, updated_at: now } }, 201);
+    }
+    return fail(405, 'Método no permitido.');
+  }
+  if (m === 'PUT') {
+    const c = catalogItem(await readJson(req)), now = Date.now();
+    const r = await env.DB.prepare(
+      'UPDATE catalog SET producto = ?, seccion = ?, d = ?, x = ?, u = ?, p = ?, updated_at = ? WHERE id = ? AND user_id = ?'
+    ).bind(c.producto, c.seccion, c.d, c.x, c.u, c.p, now, id, user.id).run();
+    if (!r.meta.changes) return fail(404, 'No encontré ese ítem del catálogo.');
+    return json({ item: { id, ...c, updated_at: now } });
+  }
+  if (m === 'DELETE') {
+    const r = await env.DB.prepare('DELETE FROM catalog WHERE id = ? AND user_id = ?').bind(id, user.id).run();
+    if (!r.meta.changes) return fail(404, 'No encontré ese ítem del catálogo.');
+    return json({ ok: true });
+  }
+  return fail(405, 'Método no permitido.');
+}
+
 async function publicBudget(env, token) {
   if (!/^[0-9a-f]{64}$/.test(token)) return json({ error: 'Enlace inválido.' }, 404, PUBLIC_HEADERS);
   const row = await env.DB.prepare('SELECT shared_data, shared_at FROM budgets WHERE share_token = ?').bind(token).first();
@@ -138,6 +190,7 @@ async function api(req, env, url) {
     return json({ ok: true });
   }
   if (parts[0] === 'budgets') return budgets(req, env, user, parts[1], parts[2]);
+  if (parts[0] === 'catalog' && !parts[2]) return catalog(req, env, user, parts[1]);
   return fail(404, 'Ruta inexistente.');
 }
 

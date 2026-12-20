@@ -1,6 +1,7 @@
 import { api, setExpiredHandler } from './api.js';
 import { blankBudget, money, nextNumero } from './calc.js';
 import { Editor } from './editor.js';
+import { leaveCatalog, showCatalog } from './catalogo-ui.js';
 import { trapezoide } from './trapezoide.js';
 import { MIN_PASSWORD, generatePassword } from './password.js';
 import { $, ask, dateTime, esc, openDialog, passField, setShown, wireEyes } from './ui.js';
@@ -113,10 +114,12 @@ function closeEditor() { if (editor) { editor.destroy(); editor = null; } }
 async function route() {
   currentHash = location.hash;
   closeEditor();
+  leaveCatalog(app);
   const h = location.hash;
   const m = h.match(/^#\/b\/([\w-]+)$/);
   try {
-    if (h === '#/nuevo' || h === '#/trapezoide') await openNew(h === '#/trapezoide');
+    if (h === '#/catalogo') await showCatalog(app);
+    else if (h === '#/nuevo' || h === '#/trapezoide') await openNew(h === '#/trapezoide');
     else if (m) await openExisting(m[1]);
     else await showList();
   } catch (e) {
@@ -166,7 +169,7 @@ function paintRows(q) {
 async function showList() {
   const { budgets } = await api('budgets');
   cards = budgets;
-  const top = `<div class="bar"><div class="bar-in"><span class="logo">ElectroNet</span><span class="spacer"></span><span class="who">${esc(me.name || me.email)}</span><button type="button" class="btn" id="pw">Cambiar contraseña</button><button type="button" class="btn" id="out">Cerrar sesión</button><p class="msg" id="msg" role="status" aria-live="polite"></p></div></div>`;
+  const top = `<div class="bar"><div class="bar-in"><span class="logo">ElectroNet</span><span class="spacer"></span><span class="who">${esc(me.name || me.email)}</span><a class="btn" href="#/catalogo">Catálogo</a><button type="button" class="btn" id="pw">Cambiar contraseña</button><button type="button" class="btn" id="out">Cerrar sesión</button><p class="msg" id="msg" role="status" aria-live="polite"></p></div></div>`;
   const body = budgets.length
     ? `<div class="list-head"><h1>Presupuestos</h1><div class="row-btns"><input class="search" id="q" type="search" placeholder="Buscar por título, cliente o número" aria-label="Buscar"><a class="btn primary" href="#/nuevo">Nuevo presupuesto</a></div></div>
        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Presupuesto</th><th>Cliente</th><th class="r-al">Total</th><th>Estado</th><th class="r-al">Modificado</th><th></th></tr></thead><tbody id="tbody"></tbody></table></div>`

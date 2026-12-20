@@ -39,7 +39,13 @@ npm run dev
 npm test
 ```
 
-Para verificar que las pruebas detectan fallas: `node diagnostico/mutar.mjs` aplica 20 mutaciones al cambio de contraseña y al generador, cada una en una copia (nunca toca los archivos reales), de a 3 en paralelo y con un testigo sin mutar. `--autoprueba` verifica el propio corredor. `node diagnostico/e2e-clave.mjs correo clave` prueba el cambio de contraseña contra `npm run dev`.
+Para verificar que las pruebas detectan fallas: `node diagnostico/mutar.mjs` aplica 40 mutaciones al cambio de contraseña, al generador y al catálogo, cada una en una copia (nunca toca los archivos reales), de a 3 en paralelo y con un testigo sin mutar. `--autoprueba` verifica el propio corredor. `node diagnostico/e2e-clave.mjs correo clave` y `node diagnostico/e2e-catalogo.mjs correo clave` prueban contra `npm run dev`.
+
+## Catálogo de ítems
+
+**Catálogo**, en la lista de presupuestos, guarda ítems con su producto, sección, detalle, unidad y precio unitario en USD. Vacío, ofrece cargar los ítems de LoRa Bombas y de Trapezoide sin precios. Los cambios se guardan solos al salir de cada campo. En el editor, **Agregar desde el catálogo** abre un buscador para elegir ítems y cantidades. El ítem se copia al presupuesto, con el detalle en una segunda línea: cambiar después el catálogo no modifica los presupuestos ya armados.
+
+La tabla nace en `migrations/0002_catalogo.sql`. En producción hay que aplicarla con `npm run db:remote` antes de publicar.
 
 ## Cómo funciona el envío
 
@@ -56,6 +62,7 @@ Para verificar que las pruebas detectan fallas: `node diagnostico/mutar.mjs` apl
 | `migrations/` | Esquema de D1 |
 | `scripts/user-add.mjs` | Alta de usuarios y cambio de contraseña |
 | `public/js/calc.js` | Cálculos compartidos entre navegador y Worker |
+| `public/js/catalogo*.js` | Catálogo: validación compartida, ítems base y pantallas |
 | `public/js/password.js` | Generador de contraseñas, compartido entre navegador y `user:add` |
 | `diagnostico/` | Mutaciones y prueba de punta a punta del cambio de contraseña |
 | `public/js/` | Interfaz: lista, editor, PDF, envío y vista pública |

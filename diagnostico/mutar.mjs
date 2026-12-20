@@ -1,4 +1,4 @@
-// Mutaciones del cambio de contraseña y del generador. Nunca toca los archivos reales:
+// Mutaciones del cambio de contraseña, del generador y del catálogo. Nunca toca los archivos reales:
 // cada mutación corre en su propia copia (diagnostico/copias/), de a 3 en paralelo, con
 // corte en la primera falla y un testigo sin mutar que corre en bucle. Si el testigo falla
 // una sola vez, la corrida no vale.
@@ -38,6 +38,29 @@ const MUTATIONS = [
   M('acepta largos chicos', 'public/js/password.js', 'length < Math.max(MIN_PASSWORD, SETS.length)', 'length < SETS.length'),
   M('acepta largos no enteros', 'public/js/password.js', '!Number.isInteger(length) || ', ''),
   M('mínimo de 9', 'public/js/password.js', 'export const MIN_PASSWORD = 10;', 'export const MIN_PASSWORD = 9;'),
+  // Catálogo
+  M('base: dos ítems de LoRa cambiados de lugar', 'public/js/catalogo-base.js',
+    "  it(LORA, 'Equipos', 'Central LoRa USB', 'Controlador microprocesado de 32 bits y doble núcleo, radio LoRa 920 MHz y conexión USB a la PC', 'u'),\n  it(LORA, 'Equipos', 'Antena 920 MHz con cable coaxial y descargador', 'Una por nodo y una para la central', 'u'),",
+    "  it(LORA, 'Equipos', 'Antena 920 MHz con cable coaxial y descargador', 'Una por nodo y una para la central', 'u'),\n  it(LORA, 'Equipos', 'Central LoRa USB', 'Controlador microprocesado de 32 bits y doble núcleo, radio LoRa 920 MHz y conexión USB a la PC', 'u'),"),
+  M('base: con precio', 'public/js/catalogo-base.js', "({ producto, seccion, d, x, u, p: '' })", "({ producto, seccion, d, x, u, p: '1' })"),
+  M('base: falta un ítem de Trapezoide', 'public/js/catalogo-base.js', "  it(TRAP, 'Servicios', 'Ensayo en banco antes de la entrega', '', 'h'),\n", ''),
+  M('carga base sin mirar si está vacío', 'src/index.js', '    if (has) return fail(409,', '    if (false) return fail(409,'),
+  M('carga base sin orden', 'src/index.js', 'c.u, c.p, i + 1, now, now)));', 'c.u, c.p, 1, now, now)));'),
+  M('lista sin ordenar', 'src/index.js', 'WHERE user_id = ? ORDER BY orden, created_at', 'WHERE user_id = ? ORDER BY d'),
+  M('lista de todos los usuarios', 'src/index.js', 'FROM catalog WHERE user_id = ? ORDER BY orden', 'FROM catalog WHERE ? <> 0 ORDER BY orden'),
+  M('editar ítems ajenos', 'src/index.js', 'updated_at = ? WHERE id = ? AND user_id = ?', 'updated_at = ? WHERE id = ? AND ? <> 0'),
+  M('borrar ítems ajenos', 'src/index.js', "'DELETE FROM catalog WHERE id = ? AND user_id = ?'", "'DELETE FROM catalog WHERE id = ? AND ? <> 0'"),
+  M('agregar no va al final', 'src/index.js', 'const orden = ((last && last.n) || 0) + 1;', 'const orden = 0;'),
+  M('sin validar el ítem', 'src/index.js', '  if (c.error) throw new HttpError(400, c.error);\n  return c;', '  return c;'),
+  M('acepta descripción vacía', 'public/js/catalogo.js', "  if (!out.d) return { error: 'Falta la descripción del ítem.' };\n", ''),
+  M('acepta precios negativos o en letras', 'public/js/catalogo.js', "if (ps !== '' && !(/^\\d+(\\.\\d+)?$/.test(ps) && Number.isFinite(Number(ps))))", "if (ps !== '' && !Number.isFinite(Number(ps)))"),
+  M('no pasa la coma a punto', 'public/js/catalogo.js', "String(p).trim().replace(',', '.')", 'String(p).trim()'),
+  M('no recorta los textos', 'public/js/catalogo.js', '    out[k] = v.trim();', '    out[k] = v;'),
+  M('sin largo máximo', 'public/js/catalogo.js', '    if (out[k].length > MAX[k]) return', '    if (false) return'),
+  M('acepta tipos que no son texto', 'public/js/catalogo.js', "    if (typeof v !== 'string') return { error: 'El ítem tiene un formato inválido.' };\n", "    if (typeof v !== 'string') { out[k] = String(v); continue; }\n"),
+  M('al presupuesto sin el detalle', 'public/js/catalogo.js', 'd: c.x ? `${c.d}\\n${c.x}` : c.d', 'd: c.d'),
+  M('al presupuesto sin la cantidad', 'public/js/catalogo.js', 'q: String(q)', "q: '1'"),
+  M('agrupado ordena', 'public/js/catalogo.js', '  const out = [];\n  for (const c of list) {', '  const out = [];\n  for (const c of [...list].sort((a, b) => a.producto.localeCompare(b.producto))) {'),
 ];
 
 const SELF_TEST = process.argv.includes('--autoprueba');
